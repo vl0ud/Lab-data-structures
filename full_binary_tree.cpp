@@ -1,85 +1,81 @@
 #include "full_binary_tree.h"
 #include <iostream>
-#include <stdexcept>
-#include <string>  // Добавлен для использования строк
+#include <string>
+#include <vector>
 
-void fbt_init(FullBinaryTree* tree){ tree->root = nullptr; }
-
-bool is_complete(TreeNode* root, int index, int node_count){
-    if (!root) return true;
-    if (index >= node_count) return false;
-    return is_complete(root->left, 2 * index + 1, node_count) &&
-           is_complete(root->right, 2 * index + 2, node_count);
+// Инициализация дерева
+void fbt_init(FullBinaryTree* tree){
+    tree->root = nullptr;
 }
 
-int count_nodes(TreeNode* root){
-    if (!root) return 0;
-    return 1 + count_nodes(root->left) + count_nodes(root->right);
-}
-
-TreeNode* insert_helper(TreeNode* root, const std::string& value, int index, int target_index){  // Принимаем строку
-    if (!root){
-        if (index == target_index){
-            return new TreeNode{value, nullptr, nullptr};  // Создаем узел со строкой
+// находящимся на уровне currentDepth.
+// Возвращает true, если вставка удалась.
+// На каждом уровне обход идёт слева направо (левое поддерево раньше правого).
+bool fbt_try_insert_at_depth(TreeNode* node, int targetDepth, int currentDepth, TreeNode* newNode){
+    if (!node) return false;
+    if (currentDepth + 1 == targetDepth){   // Дети текущего узла находятся на уровне currentDepth + 1.
+        if (!node->left){
+            node->left = newNode;
+            return true;
         }
-        return nullptr;
+        if (!node->right){
+            node->right = newNode;
+            return true;
+        }
+        return false;                    // оба заняты — на этом уровне мимо
     }
-    
-    if (index == target_index){
-        root->data = value;  // Устанавливаем строку
-        return root;
-    }
-    
-    TreeNode* left_result = insert_helper(root->left, value, 2 * index + 1, target_index);
-    if (left_result){
-        if (!root->left) root->left = left_result;
-        return root;
-    }
-    
-    TreeNode* right_result = insert_helper(root->right, value, 2 * index + 2, target_index);
-    if (right_result){
-        if (!root->right) root->right = right_result;
-        return root;
-    }
-    
-    return nullptr;
-}
 
-TreeNode* fbt_insert(TreeNode* root, const std::string& value){  // Принимаем строку
-    if (!root) return new TreeNode{value, nullptr, nullptr};  // Создаем корень со строкой
-    
-    int node_count = count_nodes(root);
-    return insert_helper(root, value, 0, node_count);
-}
+    if (currentDepth + 1 > targetDepth) return false;  
 
-bool fbt_search(TreeNode* root, const std::string& value){  // Принимаем строку
-    if (!root) return false;
-    if (root->data == value) return true;  // Сравниваем строки
-    return fbt_search(root->left, value) || fbt_search(root->right, value);
-}
+    if (fbt_try_insert_at_depth(node->left,  targetDepth, currentDepth + 1, newNode)) return true;
+    if (fbt_try_insert_at_depth(node->right, targetDepth, currentDepth + 1, newNode)) return true;
 
-bool fbt_is_full(TreeNode* root){
-    if (!root) return true;
-    if (!root->left && !root->right) return true;
-    if (root->left && root->right) return fbt_is_full(root->left) && fbt_is_full(root->right);
     return false;
 }
 
-void print_tree_helper(TreeNode* root, const std::string& prefix, bool is_left){
-    if (!root) return;
-    
-    std::cout << prefix;
-    std::cout << (is_left ? "├──" : "└──");
-    
-    // Вывод значения узла (строки)
-    std::cout << root->data << std::endl;
-    
-    // Рекурсивный вывод потомков
-    if (root->left || root->right){
-        std::string new_prefix = prefix + (is_left ? "│   " : "    ");
-        if (root->left) print_tree_helper(root->left, new_prefix, true);
-        if (root->right) print_tree_helper(root->right, new_prefix, false);
+TreeNode* fbt_insert(TreeNode* root, const std::string& value){
+    TreeNode* newNode = new TreeNode{value, nullptr, nullptr};
+
+    if (!root){
+        return newNode;                  // первая вставка — корень
     }
+
+    // Пробуем уровни 1, 2, 3, ... — пока где-нибудь не найдётся свободный слот.
+    for (int depth = 1; ; ++depth){
+        if (fbt_try_insert_at_depth(root, depth, 0, newNode)){
+            return root;
+        }
+    }
+}
+
+// Поиск в BST
+bool fbt_search(TreeNode* root, const std::string& value){
+    if (!root) return false;
+    if (root->data == value) return true;
+
+    if (value < root->data){
+        return fbt_search(root->left, value);
+    }
+    else {
+        return fbt_search(root->right, value);
+    }
+}
+
+// Проверка, является ли дерево полным бинарным
+bool fbt_is_full(TreeNode* root){
+    if (!root) return true;                        // пустое дерево — полное
+    if (!root->left && !root->right) return true;  // лист — полное
+    if (root->left && root->right){                // оба ребёнка — проверяем поддеревья
+        return fbt_is_full(root->left) && fbt_is_full(root->right);
+    }
+    return false;                                  // ровно один ребёнок — не полное
+}
+
+static void inorder_traverse(TreeNode* node){
+    if (!node) return;
+    inorder_traverse(node->left);
+    std::cout << node->data << " ";
+    inorder_traverse(node->right);
 }
 
 void fbt_print_inorder(TreeNode* root){
@@ -87,25 +83,68 @@ void fbt_print_inorder(TreeNode* root){
         std::cout << "Дерево пустое" << std::endl;
         return;
     }
-    
-    std::cout << "Структура дерева:" << std::endl;
-    print_tree_helper(root, "", false);
-    
-    // Дополнительно выводим симметричный обход в линейном виде
+
     std::cout << "Симметричный обход (inorder): ";
-    fbt_print_inorder_linear(root);
+    inorder_traverse(root);
     std::cout << std::endl;
 }
 
-// Линейный вывод строк
-void fbt_print_inorder_linear(TreeNode* root){
-    if (root){
-        fbt_print_inorder_linear(root->left);
-        std::cout << root->data << " ";  // Выводим строку
-        fbt_print_inorder_linear(root->right);
+static void print_tree_vertical(TreeNode* node, const std::string& prefix, bool is_left){
+    if (!node) return;
+
+    std::cout << prefix;
+    std::cout << (is_left ? "├── " : "└── ");
+    std::cout << node->data << std::endl;
+
+    std::string new_prefix = prefix + (is_left ? "│   " : "    ");
+
+    bool has_left = (node->left != nullptr);
+    bool has_right = (node->right != nullptr);
+
+    if (has_left && has_right){
+        print_tree_vertical(node->left, new_prefix, true);
+        print_tree_vertical(node->right, new_prefix, false);
+    }
+    else if (has_left){
+        print_tree_vertical(node->left, new_prefix, false);
+    }
+    else if (has_right){
+        print_tree_vertical(node->right, new_prefix, false);
     }
 }
 
+void fbt_print_tree(TreeNode* root){
+    if (!root){
+        std::cout << "Дерево пустое" << std::endl;
+        return;
+    }
+
+    std::cout << "Структура дерева (BST):" << std::endl;
+    std::cout << root->data << std::endl;
+
+    bool has_left = (root->left != nullptr);
+    bool has_right = (root->right != nullptr);
+
+    if (has_left && has_right){
+        print_tree_vertical(root->left, "", true);
+        print_tree_vertical(root->right, "", false);
+    }
+    else if (has_left){
+        print_tree_vertical(root->left, "", false);
+    }
+    else if (has_right){
+        print_tree_vertical(root->right, "", false);
+    }
+}
+
+void fbt_collect_preorder(TreeNode* root, std::vector<std::string>& values){
+    if (!root) return;
+    values.push_back(root->data);               // Сначала корень
+    fbt_collect_preorder(root->left, values);    // Потом левое поддерево
+    fbt_collect_preorder(root->right, values);   // Потом правое поддерево
+}
+
+// Освобождение памяти дерева (постфиксный обход)
 void fbt_free(TreeNode* root){
     if (root){
         fbt_free(root->left);
